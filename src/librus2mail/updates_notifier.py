@@ -271,9 +271,31 @@ def prepare_schedule_summary(
     cancelled_lessons = [entry for entry in day_lessons if entry.get('is_cancelled')]
     substitutions = [entry for entry in day_lessons if entry.get('is_substitution')]
 
-    start_time = active_lessons[0].get('time_from') if active_lessons else (day_lessons[0].get('time_from') if day_lessons else '')
-    end_time = active_lessons[-1].get('time_to') if active_lessons else (day_lessons[-1].get('time_to') if day_lessons else '')
-    time_span = f"{start_time} – {end_time}" if start_time and end_time else ""
+    is_day_off = False
+    day_off_reason = ""
+    if day_lessons and not active_lessons:
+        free_day_entries = [
+            e for e in day_lessons
+            if e.get('is_free_day') or any(
+                phrase in (e.get('substitution_info', '') or e.get('info', '') or '').lower()
+                for phrase in ('dzień wolny', 'dzien wolny', 'dni wolne', 'święto', 'swieto', 'ferie', 'brak zajęć', 'brak zajec')
+            )
+        ]
+        if free_day_entries:
+            is_day_off = True
+            day_off_reason = free_day_entries[0].get('substitution_info') or free_day_entries[0].get('info') or "Dzień wolny od zajęć"
+        elif all(e.get('is_cancelled') for e in day_lessons):
+            is_day_off = True
+            day_off_reason = "Wszystkie lekcje odwołane"
+
+    if is_day_off:
+        start_time = ""
+        end_time = ""
+        time_span = ""
+    else:
+        start_time = active_lessons[0].get('time_from') if active_lessons else (day_lessons[0].get('time_from') if day_lessons else '')
+        end_time = active_lessons[-1].get('time_to') if active_lessons else (day_lessons[-1].get('time_to') if day_lessons else '')
+        time_span = f"{start_time} – {end_time}" if start_time and end_time else ""
 
     return {
         'has_any': True,
@@ -287,6 +309,8 @@ def prepare_schedule_summary(
         'active_count': len(active_lessons),
         'cancelled_count': len(cancelled_lessons),
         'substitution_count': len(substitutions),
+        'is_day_off': is_day_off,
+        'day_off_reason': day_off_reason,
         'start_time': start_time,
         'end_time': end_time,
         'time_span': time_span,

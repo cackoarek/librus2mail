@@ -9,6 +9,16 @@ Projekt stosuje [Semantic Versioning](https://semver.org/lang/pl/).
 
 ## [Unreleased]
 
+### Naprawione
+- **Prawidłowe rozpoznawanie dni wolnych od zajęć dydaktycznych (świąt, dni wolnych szkoły, ferii) w Planie lekcji, Pulpicie i e-mailach**:
+  - Rozwiązano problem, w którym w dni ustawowo wolne od szkoły (np. 11 listopada – Narodowe Święto Niepodległości, dni dyrektorskie, ferie) aplikacja traktowała lekcje jako odbywające się normalnie według regularnego rozkładu tygodniowego, wskazując stan „TRWA TERAZ” i „Lekcje w toku”.
+  - **Parser planu lekcji ([`dom_parser.py`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/dom_parser.py))**: wprowadzono detekcję fraz dni wolnych (`dzień wolny`, `dni wolne`, `święto`, `brak zajęć`, `ferie`, `rekolekcje`, `dzień dyrektorski`) zarówno w etykietach komórek (`div.plan-lekcji-info`), treści komórek tabeli, jak i w nagłówkach kolumn dni tygodnia `<th>`. Wszystkie lekcje w takim dniu są poprawnie oznaczane jako `is_cancelled = True`, `is_free_day = True` z zachowaniem komunikatu o powodzie (np. *„dzień wolny szkoły”*).
+  - **Model domenowy ([`domain_models.py`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/domain_models.py))**: dodano pole `is_free_day: bool = False` do modelu `ScheduleLesson` / `ScheduleEntry`.
+  - **Kontekst dzienny planu lekcji ([`web/services.py`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/web/services.py))**: naprawiono fallback `cand_lessons = active_today_lessons or today_lessons`, który w przypadku braku aktywnych lekcji błędnie aktywował stan trwania lekcji. Dodano flagę `is_day_off` i powód `day_off_reason`, zerując `time_span` oraz wyłączając flagi `lessons_ongoing` i `is_before_lessons`.
+  - **Podsumowanie planu lekcji ([`updates_notifier.py`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/updates_notifier.py))**: rozszerzono funkcję `prepare_schedule_summary` o flagę `is_day_off` i powód `day_off_reason`.
+  - **Interfejs WWW ([`dashboard.html`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/templates/web/dashboard.html), [`schedule.html`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/templates/web/schedule.html))**: dodano dedykowane banery informacyjne o dniu wolnym od zajęć, odznakę `🎉 Dzień wolny` na liście lekcji zamiast mylącego czerwonego przekreślenia „Odwołana”, oraz odpowiedni status w pasku nawigacyjnym dni.
+  - **Powiadomienia e-mail ([`summary.html`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/templates/emails/summary.html))**: dodano wyróżniony baner informujący rodzica o dniu wolnym od szkoły z podaniem oficjalnego powodu.
+
 ### Dodane
 - **Bezpośrednia nawigacja z ostatnich ocen do pełnej analizy przedmiotu na pulpicie**:
   - W module *„Ostatnio wystawione oceny”* na pulpicie rodzica ([`dashboard.html`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/templates/web/dashboard.html)) każda pozycja oceny stała się klikalnym odnośnikiem prowadzącym wprost do dedykowanego widoku analizy przedmiotu ([`subject_detail_view`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/web/app.py)).

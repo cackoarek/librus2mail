@@ -375,6 +375,67 @@ class TestScheduleParser:
         assert lessons[0].classroom == "102"
         assert "Informatyka" in lessons[0].substitution_info
 
+    def test_parse_schedule_free_day_in_info(self):
+        """Test weryfikujący, że lekcje z 'dzień wolny szkoły' w plan-lekcji-info są oznaczane jako dzień wolny i odwołane."""
+        html = """
+        <table class="plan-lekcji decorated">
+          <thead>
+            <tr><th>Nr</th><th>Godz</th><th>Środa 2026-11-11</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>08:30 - 09:15</td>
+              <td id="timetableEntryBox" data-date="2026-11-11" data-time_from="08:30" data-time_to="09:15">
+                <div class="center plan-lekcji-info" style="background-color: rgb(255, 120, 120);">
+                  dzień wolny szkoły
+                </div>
+                <div class="text">
+                  <b>Zajęcia praktyczno-techniczne</b><br>- Sędek Waldemar
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        """
+        lessons = parse_schedule_html(html)
+        assert len(lessons) == 1
+        lesson = lessons[0]
+        assert lesson.date == "2026-11-11"
+        assert lesson.subject == "Zajęcia praktyczno-techniczne"
+        assert lesson.is_cancelled is True
+        assert lesson.is_free_day is True
+        assert "dzień wolny" in lesson.substitution_info.lower()
+        assert "dzień wolny" in lesson.info.lower()
+
+    def test_parse_schedule_free_day_in_column_header(self):
+        """Test weryfikujący, że lekcje w kolumnie z nagłówkiem 'Święto' są oznaczane jako dzień wolny."""
+        html = """
+        <table class="plan-lekcji decorated">
+          <thead>
+            <tr><th>Nr</th><th>Godz</th><th>Środa 2026-11-11 (Święto Niepodległości)</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>08:00 - 08:45</td>
+              <td id="timetableEntryBox" data-date="2026-11-11" data-time_from="08:00" data-time_to="08:45">
+                <div class="text">
+                  <b>Język polski</b> s. 12
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        """
+        lessons = parse_schedule_html(html)
+        assert len(lessons) == 1
+        lesson = lessons[0]
+        assert lesson.date == "2026-11-11"
+        assert lesson.is_cancelled is True
+        assert lesson.is_free_day is True
+        assert "święto" in lesson.substitution_info.lower()
+
 
 class TestAttendanceParser:
     """Testy parsowania frekwencji ucznia (/przegladaj_nb/uczen)."""

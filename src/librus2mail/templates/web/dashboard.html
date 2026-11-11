@@ -97,7 +97,9 @@
             </div>
             <div class="text-xs font-semibold text-sky-700 mt-0.5 flex items-center justify-between">
                 <span>
-                    {% if data.schedule_summary.time_span %}
+                    {% if data.schedule_summary.is_day_off %}
+                    🎉 {{ data.schedule_summary.day_off_reason or 'Dzień wolny od zajęć' }}
+                    {% elif data.schedule_summary.time_span %}
                     ⏰ {{ data.schedule_summary.time_span }} ({{ data.schedule_summary.total_count }} lekcji)
                     {% else %}
                     Cisza w planie
@@ -512,7 +514,12 @@
 
                     <!-- Etykieta statusu wybranego dnia -->
                     {% if sched_ctx.selected_day %}
-                        {% if sched_ctx.selected_day.is_today and sched_ctx.lessons_ongoing %}
+                        {% if sched_ctx.selected_day.is_day_off %}
+                        <span class="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold flex items-center gap-1.5">
+                            <span>🎉</span>
+                            <span>Dzień wolny od zajęć{% if sched_ctx.selected_day.day_off_reason %} ({{ sched_ctx.selected_day.day_off_reason }}){% endif %}</span>
+                        </span>
+                        {% elif sched_ctx.selected_day.is_today and sched_ctx.lessons_ongoing %}
                         <span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                             <span>Dzisiaj (lekcje w toku)</span>
@@ -569,6 +576,17 @@
             {% endif %}
 
             {% if data.schedule_summary.has_any and data.schedule_summary.lessons %}
+                <!-- Baner dnia wolnego od zajęć -->
+                {% if data.schedule_summary.is_day_off %}
+                <div class="m-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-3">
+                    <span class="text-2xl">🎉</span>
+                    <div>
+                        <div class="font-bold text-sm">Dzień wolny od zajęć dydaktycznych</div>
+                        <div class="text-xs text-amber-700">W tym dniu nie ma zajęć lekcyjnych{% if data.schedule_summary.day_off_reason %}: {{ data.schedule_summary.day_off_reason }}{% endif %}.</div>
+                    </div>
+                </div>
+                {% endif %}
+
                 <!-- Wydarzenia całodniowe z terminarza (np. wycieczki, imprezy) -->
                 {% if data.schedule_summary.day_events %}
                 <div class="space-y-2 mx-4 mt-4">
@@ -675,7 +693,11 @@
                                     </span>
                                     {% endif %}
 
-                                    {% if l.is_cancelled %}
+                                    {% if l.is_free_day %}
+                                    <span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-extrabold rounded border border-amber-200">
+                                        🎉 Dzień wolny
+                                    </span>
+                                    {% elif l.is_cancelled %}
                                     <span class="px-2 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-extrabold rounded border border-rose-200">
                                         ❌ Odwołana
                                     </span>

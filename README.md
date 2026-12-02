@@ -186,6 +186,14 @@ sudo journalctl -u librus2mail -f
 
 ---
 
+## ☕ Wsparcie projektu
+
+Podoba Ci się to, co robię? Jeśli **Librus2mail** oszczędza Ci czas, możesz postawić mi wirtualną kawę:
+
+[![Postaw mi kawę na Suppi.pl](https://img.shields.io/badge/Suppi.pl-Postaw%20mi%20kaw%C4%99-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://suppi.pl/cackoarek)
+
+---
+
 ## 📜 Licencja i podziękowania
 
 Projekt jest udostępniony na licencji **[MIT](LICENSE)**.

@@ -4,6 +4,7 @@ Zawiera odporne na zmiany layoutu helpery wyciągające dane dla wiadomości,
 ogłoszeń, ocen, terminarza i planu lekcji. Działa w 100% offline na obiektach BeautifulSoup.
 """
 
+import hashlib
 import logging
 import re
 from collections.abc import Callable
@@ -616,6 +617,45 @@ def parse_timetable_html(
                     'teacher': teacher,
                     'description': description,
                     'add_date': add_date,
+                }))
+
+            elif title_attr:
+                td_text = safe_get_text(td, separator='\n')
+                if not td_text:
+                    continue
+
+                td_lines = [line.strip().replace('\xa0', ' ') for line in td_text.split('\n') if line.strip()]
+                if not td_lines:
+                    continue
+
+                details = parse_tooltip_kv(title_attr)
+                teacher = details.get('nauczyciel', '')
+                tooltip_desc = details.get('opis', '')
+                add_date = details.get('data dodania', '')
+
+                time_str = ''
+                for line in td_lines:
+                    if re.match(r'^godz\.?:', line, flags=re.IGNORECASE):
+                        time_str = re.sub(r'^godz\.?:\s*', '', line, flags=re.IGNORECASE).strip()
+                        break
+
+                title_line = td_lines[0]
+                category = title_line.split(':', 1)[0].strip() if ':' in title_line else 'Wydarzenie'
+                description = f"{title_line} ({tooltip_desc})" if tooltip_desc else title_line
+
+                raw_key = f"{date_str}|{add_date}|{td_text}"
+                entry_id = f"event_{hashlib.sha1(raw_key.encode('utf-8')).hexdigest()[:12]}"
+
+                entries.append(TimetableEntry.model_validate({
+                    'id': entry_id,
+                    'date': date_str,
+                    'type': 'event',
+                    'category': category,
+                    'teacher': teacher,
+                    'description': description,
+                    'add_date': add_date,
+                    'time': time_str,
+                    'raw_text': ' '.join(td_lines),
                 }))
 
     entries.sort(key=lambda e: (e.date, e.lesson_no or ''))

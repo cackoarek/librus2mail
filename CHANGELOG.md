@@ -33,6 +33,10 @@ Projekt stosuje [Semantic Versioning](https://semver.org/lang/pl/).
   - Rozszerzono funkcję [`ensure_soup`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/dom_parser.py) o automatyczne wykrywanie i odpakowywanie plików HTML zapisanych w przeglądarkach w trybie *„Wyświetl źródło strony”* (`view-source:` z kontenerami `<td class="line-content">`), a także bezpieczną obsługę danych wejściowych w formacie `bytes`.
   - Wprowadzono funkcję [`parse_message_details_html`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/dom_parser.py) ujednolicającą ekstrakcję treści pojedynczych wiadomości i zintegrowano ją z klientem [`librus.py`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/librus.py).
 
+### Naprawione
+- **Parsowanie nieklikalnych wydarzeń w terminarzu (np. wywiadówek)**:
+  - W funkcji [`parse_timetable_html`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/dom_parser.py) dodano obsługę komórek `<td>` bez atrybutu `onclick`, posiadających atrybut `title` oraz treść tekstową (np. wywiadówki, zebrania), wraz z deterministycznym generowaniem `id` i ekstrakcją godziny (`godz.: ...`).
+
 ---
 
 ## [2.10.0] – 2026-11-02

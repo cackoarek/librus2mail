@@ -309,6 +309,34 @@ class TestTimetableParser:
     def test_parse_timetable_empty_html(self):
         assert parse_timetable_html("<div>Brak terminarza</div>") == []
 
+    def test_parse_timetable_non_clickable_event_with_title(self):
+        html = """
+        <select name="miesiac"><option value="12" selected>Grudzień</option></select>
+        <select name="rok"><option value="2026" selected>2026</option></select>
+        <div class="kalendarz-dzien">
+            <div class="kalendarz-numer-dnia">1</div>
+            <table><tbody><tr>
+                <td class="no-border-left no-border-right"
+                    style="background-color: #abcdef;"
+                    title="Nauczyciel: Gruc-Kozłowska Ewelina&lt;br /&gt;Opis: informacje na temat postępów w nauce&lt;br /&gt;Data dodania: 2026-11-27 13:53:41">
+                    Wywiadówka: zebranie 2<br/>godz.:&nbsp;17:30<br />1c LO
+                </td>
+            </tr></tbody></table>
+        </div>
+        """
+        entries = parse_timetable_html(html)
+        assert len(entries) == 1
+        ev = entries[0]
+        assert ev.id.startswith("event_")
+        assert ev.date == "2026-12-01"
+        assert ev.type == "event"
+        assert ev.category == "Wywiadówka"
+        assert ev.teacher == "Gruc-Kozłowska Ewelina"
+        assert ev.time == "17:30"
+        assert ev.add_date == "2026-11-27 13:53:41"
+        assert "Wywiadówka: zebranie 2" in ev.description
+        assert "informacje na temat postępów w nauce" in ev.description
+
 
 class TestScheduleParser:
     """Testy parsowania planu lekcji."""

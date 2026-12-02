@@ -9,6 +9,7 @@ from librus2mail.dom_parser import (
     parse_announcements_html,
     parse_attendance_html,
     parse_grades_html,
+    parse_message_details_html,
     parse_messages_html,
     parse_schedule_html,
     parse_subjects_from_html,
@@ -166,6 +167,34 @@ class TestMessagesParser:
         )
         assert len(msgs3) == 1
         assert calls == []
+
+    def test_parse_message_details_html(self):
+        # 1. Zwykły HTML z kontenerem container-message-content
+        html1 = '<html><body><div class="container-message-content">Treść wiadomości testowej</div></body></html>'
+        assert parse_message_details_html(html1) == "Treść wiadomości testowej"
+
+        # 2. Alternatywny kontener table.container-message
+        html2 = '<table class="container-message"><tr><td>Nagłówek</td></tr><tr><td>Treść w tabeli</td></tr></table>'
+        assert parse_message_details_html(html2) == "Treść w tabeli"
+
+        # 3. Pusty lub brak kontenera
+        assert parse_message_details_html("<html><body>Brak treści</body></html>") == ""
+
+    def test_parse_message_details_from_view_source(self):
+        # Zrzut Chrome view-source z znacznikami <td class="line-content">
+        view_source_html = """
+        <html><body><div class="source-container"><table><tbody>
+            <tr><td class="line-number" value="1"></td><td class="line-content">&lt;div class="container-message-content"&gt;Treść z view source&lt;/div&gt;</td></tr>
+        </tbody></table></div></body></html>
+        """
+        assert parse_message_details_html(view_source_html) == "Treść z view source"
+
+        # Sprawdzenie na realnym pliku od użytkownika jeśli istnieje
+        root_file = Path(__file__).parent.parent / "wiadomosci_1_5_3704610_f0.html"
+        if root_file.exists():
+            body = parse_message_details_html(root_file.read_text(encoding="utf-8"))
+            assert "Szanowni Państwo" in body
+            assert "obiad" in body.lower()
 
 
 class TestAnnouncementsParser:
@@ -345,6 +374,67 @@ class TestScheduleParser:
         assert lessons[0].is_substitution is True
         assert lessons[0].classroom == "102"
         assert "Informatyka" in lessons[0].substitution_info
+
+    def test_parse_schedule_free_day_in_info(self):
+        """Test weryfikujący, że lekcje z 'dzień wolny szkoły' w plan-lekcji-info są oznaczane jako dzień wolny i odwołane."""
+        html = """
+        <table class="plan-lekcji decorated">
+          <thead>
+            <tr><th>Nr</th><th>Godz</th><th>Środa 2026-11-11</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>08:30 - 09:15</td>
+              <td id="timetableEntryBox" data-date="2026-11-11" data-time_from="08:30" data-time_to="09:15">
+                <div class="center plan-lekcji-info" style="background-color: rgb(255, 120, 120);">
+                  dzień wolny szkoły
+                </div>
+                <div class="text">
+                  <b>Zajęcia praktyczno-techniczne</b><br>- Sędek Waldemar
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        """
+        lessons = parse_schedule_html(html)
+        assert len(lessons) == 1
+        lesson = lessons[0]
+        assert lesson.date == "2026-11-11"
+        assert lesson.subject == "Zajęcia praktyczno-techniczne"
+        assert lesson.is_cancelled is True
+        assert lesson.is_free_day is True
+        assert "dzień wolny" in lesson.substitution_info.lower()
+        assert "dzień wolny" in lesson.info.lower()
+
+    def test_parse_schedule_free_day_in_column_header(self):
+        """Test weryfikujący, że lekcje w kolumnie z nagłówkiem 'Święto' są oznaczane jako dzień wolny."""
+        html = """
+        <table class="plan-lekcji decorated">
+          <thead>
+            <tr><th>Nr</th><th>Godz</th><th>Środa 2026-11-11 (Święto Niepodległości)</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>08:00 - 08:45</td>
+              <td id="timetableEntryBox" data-date="2026-11-11" data-time_from="08:00" data-time_to="08:45">
+                <div class="text">
+                  <b>Język polski</b> s. 12
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        """
+        lessons = parse_schedule_html(html)
+        assert len(lessons) == 1
+        lesson = lessons[0]
+        assert lesson.date == "2026-11-11"
+        assert lesson.is_cancelled is True
+        assert lesson.is_free_day is True
+        assert "święto" in lesson.substitution_info.lower()
 
 
 class TestAttendanceParser:

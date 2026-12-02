@@ -214,6 +214,7 @@ class ScheduleLesson(BaseDomainModel):
     is_cancelled: bool = False
     is_substitution: bool = False
     is_moved: bool = False
+    is_free_day: bool = False
     substitution_info: str = ""
     info: str = ""
     raw_text: str = ""

@@ -36,12 +36,40 @@ DEFAULT_LESSON_TIMES: dict[int, tuple[str, str]] = {
     10: ("16:15", "17:00"),
 }
 
+FREE_DAY_PHRASES: tuple[str, ...] = (
+    'dzień wolny',
+    'dzien wolny',
+    'dni wolne',
+    'święto',
+    'swieto',
+    'brak zajęć',
+    'brak zajec',
+    'przerwa świąteczna',
+    'przerwa swiateczna',
+    'ferie',
+    'rekolekcje',
+    'dzień dyrektorski',
+    'dzien dyrektorski',
+)
 
-def ensure_soup(html_or_soup: str | BeautifulSoup) -> BeautifulSoup:
-    """Zwraca obiekt BeautifulSoup z przekazanego ciągu znaków lub istniejącego soup."""
+
+def ensure_soup(html_or_soup: str | bytes | BeautifulSoup) -> BeautifulSoup:
+    """Zwraca obiekt BeautifulSoup z przekazanego ciągu znaków, bajtów lub istniejącego soup."""
     if isinstance(html_or_soup, BeautifulSoup):
-        return html_or_soup
-    return BeautifulSoup(str(html_or_soup), "html.parser")
+        soup = html_or_soup
+    else:
+        if isinstance(html_or_soup, (bytes, bytearray)):
+            html_text = html_or_soup.decode("utf-8", errors="replace")
+        else:
+            html_text = str(html_or_soup)
+        soup = BeautifulSoup(html_text, "html.parser")
+
+    # Automatyczne odpakowanie zrzutów "Wyświetl źródło" (Chromium / Firefox view-source dump)
+    if soup.find('td', class_='line-content'):
+        extracted_text = '\n'.join(c.get_text() for c in soup.find_all('td', class_='line-content'))
+        soup = BeautifulSoup(extracted_text, "html.parser")
+
+    return soup
 
 
 def safe_get_text(element: Tag | None, default: str = "", strip: bool = True, separator: str = " ") -> str:
@@ -281,6 +309,24 @@ def parse_messages_html(
 
     messages.sort(key=lambda m: m.datetime, reverse=True)
     return messages
+
+
+def parse_message_details_html(html_or_soup: str | BeautifulSoup) -> str:
+    """
+    Defensywnie parsuje stronę podglądu pojedynczej wiadomości (/wiadomosci/1/5/... lub /wiadomosci/szczegoly/...).
+    Wyciąga treść wiadomości, normalizując kontenery. Działa również na zrzutach view-source.
+    """
+    soup = ensure_soup(html_or_soup)
+    message_body_elem = (
+        soup.find('div', attrs={'class': 'container-message-content'})
+        or soup.select_one('.container-message-content')
+        or soup.find('div', id='message-content')
+        or soup.find('div', attrs={'class': 'message-content'})
+        or soup.select_one('table.container-message tr:last-child td')
+    )
+    if not message_body_elem:
+        return ""
+    return message_body_elem.get_text().strip()
 
 
 def parse_announcements_html(
@@ -594,6 +640,7 @@ def parse_schedule_html(
         return []
 
     header_dates: dict[int, str] = {}
+    header_free_days: dict[int, str] = {}
     header_row = table.find('tr')
     if header_row:
         ths = header_row.find_all(['th', 'td'])
@@ -606,6 +653,8 @@ def parse_schedule_html(
                 m_pl = re.search(r'(\d{2})\.(\d{2})\.(\d{4})', th_text)
                 if m_pl:
                     header_dates[idx] = f"{m_pl.group(3)}-{m_pl.group(2)}-{m_pl.group(1)}"
+            if any(phrase in th_text.lower() for phrase in FREE_DAY_PHRASES):
+                header_free_days[idx] = th_text
 
     entries: list[ScheduleLesson] = []
 
@@ -737,10 +786,31 @@ def parse_schedule_html(
                 is_cancelled = False
                 is_substitution = False
                 is_moved = False
+                is_free_day = False
                 substitution_info = ""
 
-                # Sprawdzenie w kontekście bloku lub komórki
-                if 'odwołan' in block_context or 'odwolana' in block_context or (has_strike and 'zastęp' not in block_context and 'zastep' not in block_context):
+                # 1. Wykrywanie dnia wolnego (nagłówek kolumny, div.plan-lekcji-info, treść bloku/komórki)
+                day_off_detected = False
+                day_off_text = ""
+                if col_idx in header_free_days:
+                    day_off_detected = True
+                    day_off_text = header_free_days[col_idx]
+                elif info_text and any(phrase in info_text.lower() for phrase in FREE_DAY_PHRASES):
+                    day_off_detected = True
+                    day_off_text = info_text
+                elif any(phrase in block_context for phrase in FREE_DAY_PHRASES):
+                    day_off_detected = True
+                    day_off_text = info_text or block_text
+                elif any(phrase in all_context for phrase in FREE_DAY_PHRASES):
+                    day_off_detected = True
+                    day_off_text = info_text or "Dzień wolny"
+
+                if day_off_detected:
+                    is_free_day = True
+                    is_cancelled = True
+                    substitution_info = day_off_text
+                # 2. Sprawdzenie w kontekście bloku lub komórki (zwykłe odwołania / zastępstwa)
+                elif 'odwołan' in block_context or 'odwolana' in block_context or (has_strike and 'zastęp' not in block_context and 'zastep' not in block_context):
                     is_cancelled = True
                 elif 'zastęp' in block_context or 'zastep' in block_context or (len(blocks) == 1 and ('zastęp' in all_context or 'zastep' in all_context)):
                     is_substitution = True
@@ -782,13 +852,15 @@ def parse_schedule_html(
                     'time_from': time_from,
                     'time_to': time_to,
                     'time_range': f"{time_from} - {time_to}" if time_from and time_to else "",
-                    'subject': subject or "Lekcja",
+                    'subject': subject or ("Dzień wolny" if is_free_day else "Lekcja"),
                     'teacher': teacher,
                     'classroom': classroom,
                     'is_cancelled': is_cancelled,
                     'is_substitution': is_substitution,
                     'is_moved': is_moved,
+                    'is_free_day': is_free_day,
                     'substitution_info': substitution_info,
+                    'info': info_text or substitution_info,
                     'raw_entry': block_text,
                 }))
 
@@ -841,11 +913,6 @@ def parse_attendance_html(
     Zwraca słownik z kluczami 'entries' (AttendanceEntry) oraz 'periods_summary' (AttendancePeriodSummary).
     """
     soup = ensure_soup(html_or_soup)
-
-    # Obsługa zrzutów źródeł stron (Chromium / Firefox view-source dump)
-    if soup.find('td', class_='line-content'):
-        extracted_text = '\n'.join(c.get_text() for c in soup.find_all('td', class_='line-content'))
-        soup = ensure_soup(extracted_text)
 
     table = soup.find('table', class_='big')
     if not table:

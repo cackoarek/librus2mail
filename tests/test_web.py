@@ -1665,6 +1665,18 @@ class TestWebDashboard(unittest.TestCase):
         self.assertLess(pos_notif_new, pos_notif_mid, "Najnowsze ogłoszenie powinno pojawić się przed średnim")
         self.assertLess(pos_notif_mid, pos_notif_old, "Średnie ogłoszenie powinno pojawić się przed najstarszym")
 
+        # 3. Weryfikacja kotwic id="ogloszenie-X" i id="wiadomosc-X"
+        self.assertIn('id="ogloszenie-1"', html)
+        self.assertIn('id="wiadomosc-1"', html)
+
+        # 4. Weryfikacja klikalnych linków do ogłoszeń i ocen na pulpicie (dashboard)
+        res_dash = client.get('/')
+        self.assertEqual(res_dash.status_code, 200)
+        dash_html = res_dash.data.decode('utf-8')
+        self.assertIn('/wiadomosci#ogloszenie-1', dash_html)
+        self.assertIn('/wiadomosci#sekcja-ogloszenia', dash_html)
+        self.assertIn('/przedmiot/Matematyka', dash_html)
+
     def test_api_grade_update_and_reset(self):
         """Testuje endpointy edycji oceny/wagi oraz przywracania oryginalnych wartości."""
         app = create_app(config_path=self.config_path, storage_dir=self.storage_dir, no_auth=True)
@@ -2463,6 +2475,76 @@ class TestWebDashboard(unittest.TestCase):
         )
         self.assertIn('Wydarzenie', email_html)
         self.assertIn('Wycieczka 2-dniowa zoo', email_html)
+
+    def test_schedule_free_day_in_web_and_email(self):
+        """Testuje poprawność prezentacji dnia wolnego szkoły (11 listopada / święto) w dashboardzie, planie i e-mailu."""
+        from librus2mail.mail_sender import MailSender
+        from librus2mail.updates_notifier import prepare_schedule_summary
+        from librus2mail.web.app import create_app
+        from librus2mail.web.services import build_schedule_day_context
+
+        free_lesson = {
+            'id': 'sched_2026-11-11_1_zpt_0',
+            'date': '2026-11-11',
+            'lesson_no': 1,
+            'time_from': '08:30',
+            'time_to': '09:15',
+            'time_range': '08:30 - 09:15',
+            'subject': 'Zajęcia praktyczno-techniczne',
+            'teacher': 'Sędek Waldemar',
+            'classroom': 'ZPT',
+            'is_cancelled': True,
+            'is_substitution': False,
+            'is_moved': False,
+            'is_free_day': True,
+            'substitution_info': 'dzień wolny szkoły',
+            'info': 'dzień wolny szkoły',
+        }
+
+        # 1. build_schedule_day_context - brak lekcji w toku na dzień wolny
+        ref_now = datetime(2026, 11, 11, 9, 0, 0)
+        ctx = build_schedule_day_context([free_lesson], ref_now=ref_now)
+        self.assertFalse(ctx['lessons_ongoing'])
+        self.assertFalse(ctx['is_before_lessons'])
+        self.assertTrue(ctx['selected_day']['is_day_off'])
+        self.assertEqual(ctx['selected_day']['active_count'], 0)
+        self.assertEqual(ctx['selected_day']['time_span'], '')
+
+        # 2. prepare_schedule_summary
+        summary = prepare_schedule_summary([free_lesson], now=ref_now, day_offset=0)
+        self.assertTrue(summary['is_day_off'])
+        self.assertEqual(summary['active_count'], 0)
+        self.assertEqual(summary['day_off_reason'], 'dzień wolny szkoły')
+
+        # 3. Panel WWW (/ oraz /plan)
+        storage = get_storage(self.mock_config, self.storage_dir)
+        storage.save_schedule_entries('123456', [free_lesson])
+
+        app = create_app(
+            config_path=self.config_path,
+            storage_dir=self.storage_dir,
+            no_auth=True,
+            actual_date=ref_now,
+        )
+        client = app.test_client()
+
+        res_dash = client.get('/')
+        self.assertEqual(res_dash.status_code, 200)
+        dash_html = res_dash.data.decode('utf-8')
+        self.assertIn('Dzień wolny', dash_html)
+        self.assertNotIn('lekcje w toku', dash_html)
+
+        res_plan = client.get('/plan?date=2026-11-11')
+        self.assertEqual(res_plan.status_code, 200)
+        plan_html = res_plan.data.decode('utf-8')
+        self.assertIn('Dzień wolny', plan_html)
+
+        # 4. Email summary
+        email_html = MailSender.create_mail_content_for_summary(
+            user_config={'librus_login': '123456', 'librus_login_name': 'Jan Kowalski'},
+            schedule=summary,
+        )
+        self.assertIn('Dzień wolny od zajęć dydaktycznych', email_html)
 
     def test_annual_archive_and_historical_browser(self):
         """Testuje moduł archiwizacji rocznej (storage.py) oraz przeglądarkę historyczną w panelu WWW."""

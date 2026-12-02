@@ -1375,12 +1375,20 @@ def build_schedule_day_context(
 
     today_lessons = by_date.get(today_str, [])
     active_today_lessons = [les for les in today_lessons if not les.get('is_cancelled')]
+    is_today_free_day = bool(
+        today_lessons
+        and not active_today_lessons
+        and (
+            any(les.get('is_free_day') for les in today_lessons)
+            or all(les.get('is_cancelled') for les in today_lessons)
+        )
+    )
     lessons_ongoing = False
     is_before_lessons = False
     lessons_finished = False
 
-    if today_lessons:
-        cand_lessons = active_today_lessons or today_lessons
+    if active_today_lessons:
+        cand_lessons = active_today_lessons
         first_lesson = min(cand_lessons, key=lambda x: x.get('time_from', ''))
         last_lesson = max(cand_lessons, key=lambda x: x.get('time_to', ''))
         first_time_from = first_lesson.get('time_from', '')
@@ -1406,6 +1414,9 @@ def build_schedule_day_context(
                 lessons_ongoing = True
             else:
                 lessons_finished = True
+    elif today_lessons:
+        # Brak aktywnych lekcji dzisiaj (np. dzień wolny lub odwołane lekcje)
+        lessons_finished = not is_today_free_day
 
     sorted_dates = sorted(by_date.keys())
     future_dates = [d for d in sorted_dates if d > today_str]
@@ -1413,6 +1424,9 @@ def build_schedule_day_context(
     if (lessons_ongoing or is_before_lessons) and today_str in by_date:
         default_target_date = today_str
         target_reason = 'today_ongoing' if lessons_ongoing else 'today_before_lessons'
+    elif is_today_free_day and today_str in by_date:
+        default_target_date = today_str
+        target_reason = 'today_free_day'
     elif future_dates:
         default_target_date = future_dates[0]
         target_reason = 'next_school_day'
@@ -1488,9 +1502,31 @@ def build_schedule_day_context(
             if x.get('attendance') and x['attendance'].get('is_late')
         )
 
-        start_time = active_day_lessons[0].get('time_from') if active_day_lessons else (day_lessons[0].get('time_from') if day_lessons else '')
-        end_time = active_day_lessons[-1].get('time_to') if active_day_lessons else (day_lessons[-1].get('time_to') if day_lessons else '')
-        time_span = f"{start_time} – {end_time}" if start_time and end_time else ""
+        is_day_off = False
+        day_off_reason = ""
+        if day_lessons and not active_day_lessons:
+            free_day_entries = [
+                e for e in day_lessons
+                if e.get('is_free_day') or any(
+                    phrase in (e.get('substitution_info', '') or e.get('info', '') or '').lower()
+                    for phrase in ('dzień wolny', 'dzien wolny', 'dni wolne', 'święto', 'swieto', 'ferie', 'brak zajęć', 'brak zajec')
+                )
+            ]
+            if free_day_entries:
+                is_day_off = True
+                day_off_reason = free_day_entries[0].get('substitution_info') or free_day_entries[0].get('info') or "Dzień wolny od zajęć"
+            elif all(e.get('is_cancelled') for e in day_lessons):
+                is_day_off = True
+                day_off_reason = "Wszystkie lekcje odwołane"
+
+        if is_day_off:
+            start_time = ""
+            end_time = ""
+            time_span = ""
+        else:
+            start_time = active_day_lessons[0].get('time_from') if active_day_lessons else (day_lessons[0].get('time_from') if day_lessons else '')
+            end_time = active_day_lessons[-1].get('time_to') if active_day_lessons else (day_lessons[-1].get('time_to') if day_lessons else '')
+            time_span = f"{start_time} – {end_time}" if start_time and end_time else ""
 
         current_lesson = None
         next_lesson = None
@@ -1628,6 +1664,8 @@ def build_schedule_day_context(
             'lates_count': lates_count,
             'time_span': time_span,
             'has_any': len(day_lessons) > 0 or len(day_events) > 0,
+            'is_day_off': is_day_off,
+            'day_off_reason': day_off_reason,
             'is_break_now': is_break_now,
             'break_info': break_info,
             'current_lesson': current_lesson,
@@ -1648,6 +1686,8 @@ def build_schedule_day_context(
         'active_count': 0,
         'cancelled_count': 0,
         'substitution_count': 0,
+        'is_day_off': False,
+        'day_off_reason': '',
         'tests_count': 0,
         'attendance_events_count': 0,
         'unjustified_count': 0,

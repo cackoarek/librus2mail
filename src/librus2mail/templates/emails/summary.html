@@ -79,7 +79,11 @@
                             </h3>
                         </td>
                         <td align="right" valign="middle">
-                            {% if schedule.time_span %}
+                            {% if schedule.is_day_off %}
+                            <span style="background-color: #fef3c7; color: #92400e; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase;">
+                                🎉 Dzień wolny
+                            </span>
+                            {% elif schedule.time_span %}
                             <span style="background-color: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase;">
                                 ⏰ {{ schedule.time_span }} ({{ schedule.active_count }} lekcji)
                             </span>
@@ -103,7 +107,12 @@
             </div>
             {% endif %}
 
-            {% if schedule.substitution_count > 0 or schedule.cancelled_count > 0 %}
+            {% if schedule.is_day_off %}
+            <div style="background-color: #fefce8; border: 1px solid #fef08a; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; color: #78350f;">
+                🎉 <strong>Dzień wolny od zajęć dydaktycznych!</strong>
+                {% if schedule.day_off_reason %}<div style="margin-top: 4px; font-size: 12px; color: #92400e;">Powód: {{ schedule.day_off_reason }}</div>{% endif %}
+            </div>
+            {% elif schedule.substitution_count > 0 or schedule.cancelled_count > 0 %}
             <div style="background-color: #fffbeb; border: 1px solid #fef08a; border-left: 4px solid #eab308; border-radius: 6px; padding: 9px 12px; margin-bottom: 12px; font-size: 12px; color: #854d0e;">
                 ⚠️ <strong>Uwaga na zmiany w planie:</strong>
                 {% if schedule.substitution_count > 0 %}🔄 {{ schedule.substitution_count }} {% if schedule.substitution_count == 1 %}zastępstwo{% elif schedule.substitution_count < 5 %}zastępstwa{% else %}zastępstw{% endif %}{% endif %}
@@ -132,7 +141,11 @@
                             <td valign="top" style="vertical-align: top; padding-left: 10px;">
                                 <div style="font-size: 13px; font-weight: 700; color: {{ '#94a3b8' if is_canc else '#0f172a' }}; {{ 'text-decoration: line-through;' if is_canc else '' }}">
                                     {{ lesson.subject }}
-                                    {% if is_canc %}
+                                    {% if lesson.is_free_day %}
+                                    <span style="background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 3px; margin-left: 4px; text-decoration: none; display: inline-block;">
+                                        🎉 Dzień wolny
+                                    </span>
+                                    {% elif is_canc %}
                                     <span style="background-color: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 3px; margin-left: 4px; text-decoration: none; display: inline-block;">
                                         ❌ Odwołana
                                     </span>

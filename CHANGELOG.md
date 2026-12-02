@@ -9,6 +9,10 @@ Projekt stosuje [Semantic Versioning](https://semver.org/lang/pl/).
 
 ## [Unreleased]
 
+---
+
+## [2.11.0] – 2026-12-02
+
 ### Naprawione
 - **Prawidłowe rozpoznawanie dni wolnych od zajęć dydaktycznych (świąt, dni wolnych szkoły, ferii) w Planie lekcji, Pulpicie i e-mailach**:
   - Rozwiązano problem, w którym w dni ustawowo wolne od szkoły (np. 11 listopada – Narodowe Święto Niepodległości, dni dyrektorskie, ferie) aplikacja traktowała lekcje jako odbywające się normalnie według regularnego rozkładu tygodniowego, wskazując stan „TRWA TERAZ” i „Lekcje w toku”.
@@ -38,7 +42,6 @@ Projekt stosuje [Semantic Versioning](https://semver.org/lang/pl/).
   - W funkcji [`parse_timetable_html`](file:///home/acacko/PycharmProjects/librus2mail/src/librus2mail/dom_parser.py) dodano obsługę komórek `<td>` bez atrybutu `onclick`, posiadających atrybut `title` oraz treść tekstową (np. wywiadówki, zebrania), wraz z deterministycznym generowaniem `id` i ekstrakcją godziny (`godz.: ...`).
 
 ---
-
 ## [2.10.0] – 2026-11-02
 
 ### Dodane
@@ -496,7 +499,8 @@ Projekt stosuje [Semantic Versioning](https://semver.org/lang/pl/).
 
 ---
 
-[Unreleased]: https://github.com/cackoarek/librus2mail/compare/v2.10.0...HEAD
+[Unreleased]: https://github.com/cackoarek/librus2mail/compare/v2.11.0...HEAD
+[2.11.0]: https://github.com/cackoarek/librus2mail/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/cackoarek/librus2mail/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/cackoarek/librus2mail/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/cackoarek/librus2mail/compare/v2.7.0...v2.8.0

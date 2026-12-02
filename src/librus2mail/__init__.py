@@ -61,7 +61,7 @@ from .updates_notifier import UpdatesNotifier, run_notifier
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
-__version__ = "2.10.0"
+__version__ = "2.11.0"
 
 __all__ = [
     "__version__",
